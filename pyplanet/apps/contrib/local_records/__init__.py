@@ -206,15 +206,14 @@ class LocalRecords(AppConfig):
 		record_limit = await self.setting_record_limit.get_value()
 		chat_announce = await self.setting_chat_announce.get_value()
 		flying_lap_time = await self.setting_flying_lap_time.get_value()
+		
 		async with self.lock:
+			if not flying_lap_time and not is_end_race:
+				return
+
 			current_records = [x for x in self.current_records if x.player.login == player.login]
 
-			score = lap_time
-			if not flying_lap_time:
-				if not is_end_race:
-					return
-				else:
-					score = race_time
+			score = lap_time if flying_lap_time else race_time
 
 			previous_index = None
 			previous_time = None
