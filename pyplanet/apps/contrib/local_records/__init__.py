@@ -38,6 +38,12 @@ class LocalRecords(AppConfig):
 			default=100
 		)
 
+		self.setting_flying_lap_time = Setting(
+			'flying_lap_time', 'Use flying lap time', Setting.CAT_BEHAVIOUR, type=bool,
+			description='Save flying lap times instead of full race times on multilap tracks.',
+			default=True
+		)
+
 	async def on_start(self):
 		# Register commands
 		await self.instance.command_manager.register(
@@ -54,7 +60,7 @@ class LocalRecords(AppConfig):
 		self.context.signals.listen(mp_signals.player.player_connect, self.player_connect)
 
 		# Register settings
-		await self.context.setting.register(self.setting_chat_announce, self.setting_record_limit)
+		await self.context.setting.register(self.setting_chat_announce, self.setting_record_limit, self.setting_flying_lap_time)
 
 		# Register permissions
 		await self.instance.permission_manager.register('manage_records', 'Manage records', app=self, min_level=3)
@@ -196,12 +202,18 @@ class LocalRecords(AppConfig):
 		if self.widget:
 			await self.widget.display(player=player)
 
-	async def player_finish(self, player, race_time, lap_time, cps, flow, raw, **kwargs):
+	async def player_finish(self, player, race_time, lap_time, cps, flow, is_end_race, is_end_lap, raw, **kwargs):
 		record_limit = await self.setting_record_limit.get_value()
 		chat_announce = await self.setting_chat_announce.get_value()
+		flying_lap_time = await self.setting_flying_lap_time.get_value()
+		
 		async with self.lock:
+			if not flying_lap_time and not is_end_race:
+				return
+
 			current_records = [x for x in self.current_records if x.player.login == player.login]
-			score = lap_time
+
+			score = lap_time if flying_lap_time else race_time
 
 			previous_index = None
 			previous_time = None
